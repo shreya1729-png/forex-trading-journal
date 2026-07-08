@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Ledger — Forex Trading Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#0F1419;
+    --panel:#161C25;
+    --panel-2:#1D2530;
+    --line:#2A3340;
+    --gold:#C9A227;
+    --gold-soft:#8A741E;
+    --profit:#3DDC97;
+    --loss:#E8555A;
+    --text:#E6E8EB;
+    --muted:#8891A0;
+    --faint:#4E5866;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--ink);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding:32px 24px 80px;
+  }
+  ::selection{ background:var(--gold); color:var(--ink); }
+
+  .wrap{ max-width:1080px; margin:0 auto; }
+
+  /* Header */
+  header{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px; margin-bottom:28px;
+    flex-wrap:wrap; gap:16px;
+  }
+  .brand{ display:flex; flex-direction:column; gap:2px; }
+  .brand .mark{
+    font-family:'Fraunces', serif; font-weight:600; font-size:28px;
+    letter-spacing:0.2px; color:var(--text);
+  }
+  .brand .mark span{ color:var(--gold); }
+  .brand .sub{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:1.5px;
+    text-transform:uppercase; color:var(--faint);
+  }
+  .ticket-stamp{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--faint);
+    border:1px solid var(--line); padding:6px 12px; letter-spacing:1px;
+    display:flex; flex-direction:column; align-items:flex-end; gap:2px;
+  }
+  .ticket-stamp b{ color:var(--gold); font-size:13px; }
+
+  /* Stat cards */
+  .stats{
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:1px;
+    background:var(--line); border:1px solid var(--line);
+    margin-bottom:28px; border-radius:2px; overflow:hidden;
+  }
+  .stat{
+    background:var(--panel); padding:18px 20px; position:relative;
+  }
+  .stat .n{
+    font-family:'IBM Plex Mono', monospace; font-size:24px; font-weight:600;
+    color:var(--text); line-height:1.1;
+  }
+  .stat .n.profit{ color:var(--profit); }
+  .stat .n.loss{ color:var(--loss); }
+  .stat .l{
+    font-size:11px; text-transform:uppercase; letter-spacing:1px;
+    color:var(--muted); margin-top:6px;
+  }
+  .stat .idx{
+    position:absolute; top:14px; right:16px; font-family:'IBM Plex Mono', monospace;
+    font-size:10px; color:var(--faint);
+  }
+
+  /* Chart panel */
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:2px;
+    padding:22px 24px; margin-bottom:24px;
+  }
+  .panel-head{
+    display:flex; justify-content:space-between; align-items:baseline;
+    margin-bottom:16px;
+  }
+  .panel-head h2{
+    font-family:'Fraunces', serif; font-weight:600; font-size:17px;
+  }
+  .panel-head .meta{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--faint);
+  }
+  #equityChart{ max-height:220px; }
+
+  /* Entry form */
+  .form-grid{
+    display:grid; grid-template-columns:repeat(4, 1fr); gap:14px;
+  }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{
+    font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted);
+  }
+  .field input, .field select, .field textarea{
+    background:var(--panel-2); border:1px solid var(--line); color:var(--text);
+    padding:9px 10px; border-radius:2px; font-family:'IBM Plex Mono', monospace;
+    font-size:13px; outline:none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{
+    border-color:var(--gold);
+  }
+  .field.wide{ grid-column:span 2; }
+  .field.full{ grid-column:1 / -1; }
+  .field textarea{ font-family:'Inter', sans-serif; resize:vertical; min-height:44px; }
+
+  .btn{
+    background:var(--gold); color:var(--ink); border:none; padding:11px 22px;
+    font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:600;
+    letter-spacing:1px; text-transform:uppercase; border-radius:2px; cursor:pointer;
+    margin-top:16px;
+  }
+  .btn:hover{ background:#DDB431; }
+  .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible{
+    outline:2px solid var(--gold); outline-offset:2px;
+  }
+  .btn.ghost{
+    background:transparent; color:var(--muted); border:1px solid var(--line);
+    margin-top:0; margin-left:10px;
+  }
+  .btn.ghost:hover{ color:var(--text); border-color:var(--faint); }
+
+  /* Ledger table */
+  table{ width:100%; border-collapse:collapse; font-family:'IBM Plex Mono', monospace; font-size:12.5px; }
+  thead th{
+    text-align:left; color:var(--faint); text-transform:uppercase; letter-spacing:1px;
+    font-size:10px; font-weight:500; padding:0 12px 10px; border-bottom:1px solid var(--line);
+  }
+  tbody td{
+    padding:12px; border-bottom:1px solid var(--line); color:var(--text); vertical-align:top;
+  }
+  tbody tr:hover{ background:var(--panel-2); }
+  .serial{ color:var(--faint); }
+  .pair-tag{
+    color:var(--gold); font-weight:600;
+  }
+  .dir-buy{ color:var(--profit); }
+  .dir-sell{ color:var(--loss); }
+  .pnl.profit{ color:var(--profit); font-weight:600; }
+  .pnl.loss{ color:var(--loss); font-weight:600; }
+  .notes-cell{ font-family:'Inter', sans-serif; color:var(--muted); max-width:220px; }
+  .del-btn{
+    background:none; border:none; color:var(--faint); cursor:pointer; font-size:15px;
+  }
+  .del-btn:hover{ color:var(--loss); }
+
+  .empty{
+    padding:40px 20px; text-align:center; color:var(--faint); font-family:'IBM Plex Mono', monospace;
+    font-size:12px; letter-spacing:0.5px;
+  }
+
+  footer{
+    text-align:center; margin-top:40px; color:var(--faint);
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:1px;
+  }
+
+  @media (max-width: 720px){
+    .stats{ grid-template-columns:repeat(2, 1fr); }
+    .form-grid{ grid-template-columns:repeat(2, 1fr); }
+    .field.wide{ grid-column:span 2; }
+    table{ font-size:11px; }
+    thead th:nth-child(6), tbody td:nth-child(6){ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">The <span>Ledger</span></div>
+      <div class="sub">Forex Trading Journal — Local &amp; Private</div>
+    </div>
+    <div class="ticket-stamp">
+      <span>SESSION LOG</span>
+      <b id="tradeCount">0 ENTRIES</b>
+    </div>
+  </header>
+
+  <div class="stats" id="statsRow">
+    <div class="stat"><span class="idx">01</span><div class="n" id="statTotal">0.00</div><div class="l">Net P&amp;L (R)</div></div>
+    <div class="stat"><span class="idx">02</span><div class="n" id="statWinRate">0%</div><div class="l">Win Rate</div></div>
+    <div class="stat"><span class="idx">03</span><div class="n" id="statAvgWin">0.00</div><div class="l">Avg Win (R)</div></div>
+    <div class="stat"><span class="idx">04</span><div class="n" id="statAvgLoss">0.00</div><div class="l">Avg Loss (R)</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Equity Curve</h2>
+      <span class="meta">CUMULATIVE R — CHRONOLOGICAL</span>
+    </div>
+    <canvas id="equityChart"></canvas>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>New Entry</h2>
+      <span class="meta">TICKET</span>
+    </div>
+    <form id="tradeForm">
+      <div class="form-grid">
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="fDate" required>
+        </div>
+        <div class="field">
+          <label>Pair</label>
+          <input type="text" id="fPair" placeholder="EUR/USD" required style="text-transform:uppercase;">
+        </div>
+        <div class="field">
+          <label>Direction</label>
+          <select id="fDirection">
+            <option value="Buy">Buy</option>
+            <option value="Sell">Sell</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Strategy Tag</label>
+          <input type="text" id="fStrategy" placeholder="Breakout / Trend / News">
+        </div>
+        <div class="field">
+          <label>Entry Price</label>
+          <input type="number" step="0.00001" id="fEntry" required>
+        </div>
+        <div class="field">
+          <label>Exit Price</label>
+          <input type="number" step="0.00001" id="fExit" required>
+        </div>
+        <div class="field">
+          <label>Risk (R) — planned risk per trade</label>
+          <input type="number" step="0.01" id="fRisk" placeholder="e.g. 1.0" required>
+        </div>
+        <div class="field">
+          <label>Result (R) — realized, +/-</label>
+          <input type="number" step="0.01" id="fResultR" placeholder="e.g. 2.3 or -1.0" required>
+        </div>
+        <div class="field full">
+          <label>Notes — setup, mistake, lesson</label>
+          <textarea id="fNotes" placeholder="What was the setup? Did you follow your plan?"></textarea>
+        </div>
+      </div>
+      <button type="submit" class="btn">Log Trade</button>
+      <button type="button" class="btn ghost" id="exportBtn">Export CSV</button>
+      <button type="button" class="btn ghost" id="clearBtn">Clear All</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Trade Log</h2>
+      <span class="meta" id="logMeta">MOST RECENT FIRST</span>
+    </div>
+    <div id="tableWrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Date</th><th>Pair</th><th>Dir</th><th>Strategy</th><th>Entry / Exit</th><th>Result (R)</th><th>Notes</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+      </table>
+      <div class="empty" id="emptyState">No trades logged yet — your first entry above starts the record.</div>
+    </div>
+  </div>
+
+  <footer>THE LEDGER — KEEP THE RECORD, TRUST THE PROCESS</footer>
+</div>
+
+<script>
+const STORAGE_KEY = 'ledger_forex_trades_v1';
+let trades = [];
+
+function loadTrades(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    trades = raw ? JSON.parse(raw) : [];
+  }catch(e){ trades = []; }
+}
+function saveTrades(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
+}
+
+function fmt(n){
+  const v = Number(n);
+  return (v >= 0 ? '+' : '') + v.toFixed(2);
+}
+
+function render(){
+  const body = document.getElementById('logBody');
+  const empty = document.getElementById('emptyState');
+  const countEl = document.getElementById('tradeCount');
+  countEl.textContent = trades.length + (trades.length === 1 ? ' ENTRY' : ' ENTRIES');
+
+  const sorted = [...trades].sort((a,b)=> new Date(b.date) - new Date(a.date));
+
+  if(sorted.length === 0){
+    body.innerHTML = '';
+    empty.style.display = 'block';
+  } else {
+    empty.style.display = 'none';
+    body.innerHTML = sorted.map((t, i) => {
+      const serial = String(trades.length - trades.findIndex(x=>x.id===t.id)).padStart(3,'0');
+      const pnlClass = t.resultR >= 0 ? 'profit' : 'loss';
+      const dirClass = t.direction === 'Buy' ? 'dir-buy' : 'dir-sell';
+      return `<tr>
+        <td class="serial">#${serial}</td>
+        <td>${t.date}</td>
+        <td class="pair-tag">${t.pair}</td>
+        <td class="${dirClass}">${t.direction}</td>
+        <td>${t.strategy || '—'}</td>
+        <td>${t.entry} → ${t.exit}</td>
+        <td class="pnl ${pnlClass}">${fmt(t.resultR)}</td>
+        <td class="notes-cell">${t.notes ? t.notes : '—'}</td>
+        <td><button class="del-btn" onclick="deleteTrade('${t.id}')" title="Delete">✕</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Stats
+  const total = trades.reduce((s,t)=> s + Number(t.resultR), 0);
+  const wins = trades.filter(t=> Number(t.resultR) > 0);
+  const losses = trades.filter(t=> Number(t.resultR) < 0);
+  const winRate = trades.length ? Math.round((wins.length / trades.length) * 100) : 0;
+  const avgWin = wins.length ? (wins.reduce((s,t)=>s+Number(t.resultR),0) / wins.length) : 0;
+  const avgLoss = losses.length ? (losses.reduce((s,t)=>s+Number(t.resultR),0) / losses.length) : 0;
+
+  const totalEl = document.getElementById('statTotal');
+  totalEl.textContent = fmt(total);
+  totalEl.className = 'n ' + (total >= 0 ? 'profit' : 'loss');
+
+  document.getElementById('statWinRate').textContent = winRate + '%';
+  const avgWinEl = document.getElementById('statAvgWin');
+  avgWinEl.textContent = fmt(avgWin); avgWinEl.className = 'n profit';
+  const avgLossEl = document.getElementById('statAvgLoss');
+  avgLossEl.textContent = fmt(avgLoss); avgLossEl.className = 'n loss';
+
+  updateChart();
+}
+
+let chartInstance = null;
+function updateChart(){
+  const ctx = document.getElementById('equityChart');
+  const chronological = [...trades].sort((a,b)=> new Date(a.date) - new Date(b.date));
+  let running = 0;
+  const points = chronological.map(t => { running += Number(t.resultR); return running.toFixed(2); });
+  const labels = chronological.map(t => t.date);
+
+  if(chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels.length ? labels : ['—'],
+      datasets: [{
+        data: points.length ? points : [0],
+        borderColor: '#C9A227',
+        backgroundColor: 'rgba(201,162,39,0.08)',
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointBackgroundColor: '#C9A227',
+        fill: true,
+        tension: 0.15,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color:'#4E5866', font:{family:"'IBM Plex Mono'", size:10} }, grid:{ color:'#2A3340' } },
+        y: { ticks: { color:'#4E5866', font:{family:"'IBM Plex Mono'", size:10} }, grid:{ color:'#2A3340' } }
+      }
+    }
+  });
+}
+
+function deleteTrade(id){
+  trades = trades.filter(t => t.id !== id);
+  saveTrades();
+  render();
+}
+
+document.getElementById('tradeForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  const trade = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+    date: document.getElementById('fDate').value,
+    pair: document.getElementById('fPair').value.toUpperCase(),
+    direction: document.getElementById('fDirection').value,
+    strategy: document.getElementById('fStrategy').value,
+    entry: document.getElementById('fEntry').value,
+    exit: document.getElementById('fExit').value,
+    risk: document.getElementById('fRisk').value,
+    resultR: parseFloat(document.getElementById('fResultR').value),
+    notes: document.getElementById('fNotes').value,
+  };
+  trades.push(trade);
+  saveTrades();
+  render();
+  this.reset();
+  document.getElementById('fDate').value = new Date().toISOString().slice(0,10);
+});
+
+document.getElementById('clearBtn').addEventListener('click', function(){
+  if(confirm('This will permanently delete all logged trades. Continue?')){
+    trades = [];
+    saveTrades();
+    render();
+  }
+});
+
+document.getElementById('exportBtn').addEventListener('click', function(){
+  if(trades.length === 0){ alert('No trades to export yet.'); return; }
+  const headers = ['Date','Pair','Direction','Strategy','Entry','Exit','Risk(R)','Result(R)','Notes'];
+  const rows = trades.map(t => [t.date, t.pair, t.direction, t.strategy, t.entry, t.exit, t.risk, t.resultR, '"' + (t.notes||'').replace(/"/g,'""') + '"']);
+  const csv = [headers.join(','), ...rows.map(r=>r.join(','))].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'forex-trade-journal.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+// init
+loadTrades();
+document.getElementById('fDate').value = new Date().toISOString().slice(0,10);
+render();
+</script>
+</body>
+</html>
